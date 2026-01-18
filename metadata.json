@@ -1,0 +1,5 @@
+{
+  "name": "IncidentRoot",
+  "description": "Professional AI-powered incident analysis dashboard for identifying root causes from server logs.",
+  "requestFramePermissions": []
+}
