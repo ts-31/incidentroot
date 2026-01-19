@@ -1,0 +1,8 @@
+2026-04-12T14:21:59.998Z INFO redis: connected to redis://cache-1.internal:6379
+2026-04-12T14:22:05.100Z INFO cache-service: normal traffic, avg_latency=45ms
+2026-04-12T14:22:11.128Z WARN cache-service: Redis command slow (latency=2030ms) key=user:12345:profile
+2026-04-12T14:22:11.129Z INFO redis: Used memory 102% of maxmemory, evicting keys (policy=allkeys-lru)
+2026-04-12T14:22:11.132Z WARN redis: Evicted 5543 keys in last 30s
+2026-04-12T14:22:11.135Z ERROR cache-service: Cache miss flood causing db fallback; user-facing latency increased to 1.2s
+2026-04-12T14:22:12.000Z INFO ops: alert triggered: redis_memory_high region=us-east-2
+Region=us-east-2, cache_engine=redis, cluster=cache-prod

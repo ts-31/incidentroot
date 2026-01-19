@@ -1,0 +1,10 @@
+[2026-01-20T09:11:59.900Z] INFO metrics: 5xx_rate=0.02
+[2026-01-20T09:12:00.500Z] INFO ci: starting rolling update for deployment/frontend-api (image=frontend:1.7.2) by deployer=ci-system
+[2026-01-20T09:12:01.001Z] ERROR frontend-api: 500 Internal Server Error - /checkout - stacktrace: ReferenceError: paymentClient is not defined
+    at handleCheckout (/usr/src/app/src/checkout.js:47:23)
+    at processTicksAndRejections (internal/process/task_queues.js:97:5)
+[2026-01-20T09:12:01.010Z] INFO k8s: deployment/frontend-api rolling update started (image: frontend:1.7.2)
+[2026-01-20T09:12:02.200Z] ERROR frontend-api: 500 Internal Server Error - /checkout - ReferenceError: paymentClient is not defined
+[2026-01-20T09:12:05.000Z] WARN rollout: new replica failing health checks, marking pod unhealthy
+[2026-01-20T09:13:00.000Z] INFO metrics: 5xx_rate=0.01
+Context: deployment_id=deploy-20260120-0912, commit=b7c9e2, stage=staging, initiator=ci-system

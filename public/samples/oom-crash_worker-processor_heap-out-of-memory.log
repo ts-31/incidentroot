@@ -1,0 +1,9 @@
+2026-02-02T11:04:58.400Z INFO worker-processor: starting job id=job-4456, payload_size=2.3MB
+2026-02-02T11:05:01.200Z DEBUG mem: heap_usage=512MB rss=520MB
+2026-02-02T11:05:03.512Z WARN worker-processor: process exited with code 137 (OOMKilled)
+2026-02-02T11:05:03.513Z ERROR worker-processor: OutOfMemoryError: Allocation failed - JavaScript heap out of memory
+    at allocate (internal/js_heap.js:85:12)
+    at processChunk (/usr/src/app/src/processor.js:203:18)
+2026-02-02T11:05:03.900Z INFO kubelet: Pod worker-processor-xyz-7d8f restarting on node node-22 (reason=OOMKilled)
+2026-02-02T11:05:05.000Z INFO worker-processor: restart completed; recent log tail shows increasing memory trend
+Container logs indicate repeated growth in heap before termination; container runtime=k8s

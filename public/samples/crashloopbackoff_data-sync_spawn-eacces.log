@@ -1,0 +1,28 @@
+T+0:00:10 kubectl describe pod data-sync-abcde
+Name: data-sync-abcde
+Namespace: default
+Node: node-12/192.168.1.12
+Labels: app=data-sync, tier=worker
+Status: CrashLoopBackOff
+Restart Count: 6
+Last State: Terminated - Exit Code: 2
+Reason: Error
+Message: fatal: spawn EACCES
+Containers:
+  data-sync:
+    Container ID:   docker://abc123
+    Image:          company/data-sync:3.4.1
+    State:          Waiting
+    Ready:          False
+    Started:        True
+    Last Terminated:  Exited, ExitCode=2, Reason=Error, Started=2026-07-01T10:20:00Z, Finished=2026-07-01T10:20:10Z
+    RestartCount:   6
+Events:
+  Type     Reason      Age    From               Message
+  ----     ------      ----   ----               -------
+  Normal   Scheduled   4m     default-scheduler  Successfully assigned default/data-sync-abcde to node-12
+  Normal   Pulled      3m     kubelet             Container image "company/data-sync:3.4.1" already present on machine
+  Warning  BackOff     2m     kubelet             Back-off restarting failed container
+  Warning  Unhealthy   2m     kubelet             Readiness probe failed: exec: "/app/start.sh": permission denied
+  Warning  BackOff     1m     kubelet             Pod is restarting due to CrashLoopBackOff
+Diagnostic: repeated readiness probe failure due to missing execute permission on /app/start.sh

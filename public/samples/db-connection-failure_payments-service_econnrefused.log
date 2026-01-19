@@ -1,0 +1,10 @@
+2026-01-17T03:41:58.001Z INFO db-connector: attempting connection to 10.0.2.15:5432 (attempt=1)
+2026-01-17T03:42:00.512Z WARN payments-service: transient DB latency detected (response_time=820ms)
+2026-01-17T03:42:12.124Z ERROR payments-service: UnhandledPromiseRejectionWarning: Error: connect ECONNREFUSED 10.0.2.15:5432
+    at TCPConnectWrap.afterConnect [as oncomplete] (net.js:1159:16)
+Caused by: Timeout acquiring client from pool (pool size=20)
+    at Pool.acquire (/usr/src/app/node_modules/pg-pool/index.js:145:15)
+    at /usr/src/app/src/db/index.js:58:22
+2026-01-17T03:42:30.330Z ERROR payments-service: failed to process payment request id=pay-9981 - DB connection refused
+2026-01-17T03:43:05.000Z INFO db-connector: connection restored to 10.0.2.15:5432
+Additional info: app version=a1b2c3d, region=aws-ap-south-1, env=production
