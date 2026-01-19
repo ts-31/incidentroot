@@ -4,6 +4,12 @@ AI Incident Copilot is an AI-powered dashboard that helps engineers quickly anal
 
 ---
 
+## Live Demo
+
+🚀 **Try it here:** https://incidentroot.onrender.com/
+
+---
+
 ## Features
 
 - Analyze logs and screenshots together  
