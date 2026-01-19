@@ -1,26 +1,39 @@
-"use client";
-
 import React from "react";
 import { AnalysisResult } from "../app/page";
-
 interface ResultsSectionProps {
   result: AnalysisResult | null;
   isAnalyzing: boolean;
   error: string | null;
 }
-
 const ResultsSection: React.FC<ResultsSectionProps> = ({
   result,
   isAnalyzing,
   error,
 }) => {
   const [copied, setCopied] = React.useState(false);
-
+  const rightRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const [maxHeight, setMaxHeight] = React.useState(0);
+  const [isOverflowing, setIsOverflowing] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
+  React.useEffect(() => {
+    const updateHeight = () => {
+      if (rightRef.current) {
+        setMaxHeight(rightRef.current.clientHeight);
+      }
+    };
+    updateHeight();
+    window.addEventListener("resize", updateHeight);
+    return () => window.removeEventListener("resize", updateHeight);
+  }, [result]);
+  React.useEffect(() => {
+    if (contentRef.current && maxHeight > 0) {
+      setIsOverflowing(contentRef.current.scrollHeight > maxHeight);
+    }
+  }, [maxHeight, result]);
   const handleCopyPostmortem = async () => {
     if (!result?.postmortem?.markdown) return;
-
     const textToCopy = `# ${result.postmortem.title || "Incident Postmortem"}\n\n${result.postmortem.markdown}`;
-
     try {
       await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
@@ -29,7 +42,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
       console.error("Failed to copy postmortem", err);
     }
   };
-
   const getSeverityStyles = (level: string) => {
     switch (level?.toUpperCase()) {
       case "P0":
@@ -44,7 +56,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
         return "bg-gray-500/20 text-gray-400 border-white/10";
     }
   };
-
   const getSeverityIcon = (level: string) => {
     switch (level?.toUpperCase()) {
       case "P0":
@@ -74,7 +85,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
         );
     }
   };
-
   return (
     <section
       id="results-section"
@@ -87,7 +97,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
           backgroundSize: "24px 24px",
         }}
       ></div>
-
       <div className="max-w-3xl mx-auto w-full flex flex-col gap-6 z-10 relative">
         <div className="flex items-center justify-between pb-4 border-b border-white/10">
           <h3 className="text-xl font-bold text-white flex items-center gap-3">
@@ -103,7 +112,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
             </span>
           )}
         </div>
-
         {isAnalyzing && (
           <div className="flex flex-col items-center justify-center py-20 animate-pulse">
             <div className="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
@@ -112,7 +120,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
             </p>
           </div>
         )}
-
         {error && (
           <div className="glass-panel p-6 rounded-xl border border-critical/50 bg-critical/5 animate-in fade-in slide-in-from-top-4 duration-500">
             <div className="flex items-start gap-4">
@@ -126,7 +133,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
             </div>
           </div>
         )}
-
         {!isAnalyzing && !result && !error && (
           <div className="flex flex-col items-center justify-center py-20 opacity-30">
             <span className="material-symbols-outlined text-6xl mb-4">
@@ -137,11 +143,10 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
             </p>
           </div>
         )}
-
         {result && (
           <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="glass-panel p-5 rounded-xl border-l-4 border-l-primary relative overflow-hidden group">
+              <div className="glass-panel p-5 rounded-xl border-l-4 border-l-primary relative group">
                 <div className="absolute top-0 right-0 p-3 opacity-20 group-hover:opacity-40 transition-opacity">
                   <span className="material-symbols-outlined text-4xl">
                     bug_report
@@ -150,15 +155,43 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
                 <h4 className="text-gray-400 text-xs font-mono uppercase tracking-widest mb-2">
                   Root Cause
                 </h4>
-                <p className="text-lg font-bold text-white leading-tight">
-                  {result.bug_report.root_cause}
-                </p>
-                <p className="text-sm text-gray-400 mt-2">
-                  {result.bug_report.summary}
-                </p>
-              </div>
+                <div className="relative">
+                  <div
+                    ref={contentRef}
+                    className={`${!expanded ? "overflow-hidden pb-10" : ""}`}
+                    style={{ maxHeight: expanded ? "none" : `${maxHeight}px` }}
+                  >
+                    <p className="text-lg font-bold text-white leading-tight">
+                      {result.bug_report.root_cause}
+                    </p>
+                    <p className="text-sm text-gray-400 mt-2">
+                      {result.bug_report.summary}
+                    </p>
+                  </div>
 
-              <div className="flex flex-col gap-4">
+                  {!expanded && isOverflowing && (
+                    <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-[#0d161a] to-transparent flex justify-center items-end pb-1">
+                      <button
+                        className="text-primary text-xs underline mt-2"
+                        onClick={() => setExpanded(true)}
+                      >
+                        more
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {expanded && (
+                  <div className="flex justify-center mt-2">
+                    <button
+                      className="text-primary text-xs underline"
+                      onClick={() => setExpanded(false)}
+                    >
+                      less
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col gap-4" ref={rightRef}>
                 <div className="glass-panel p-4 rounded-xl flex items-center justify-between border border-white/5">
                   <div>
                     <h4 className="text-gray-400 text-xs font-mono uppercase tracking-widest mb-1">
@@ -189,7 +222,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
                 </div>
               </div>
             </div>
-
             <div className="mt-4">
               <h4 className="text-primary text-sm font-mono font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
                 <span className="material-symbols-outlined text-lg">
@@ -227,7 +259,6 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
                 </div>
               </div>
             </div>
-
             <div className="mt-6 pt-6 border-t border-white/10">
               <div className="flex items-center justify-between mb-4">
                 <h4 className="text-white font-bold text-lg">
@@ -273,5 +304,4 @@ const ResultsSection: React.FC<ResultsSectionProps> = ({
     </section>
   );
 };
-
 export default ResultsSection;
