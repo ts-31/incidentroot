@@ -19,14 +19,49 @@ const FALLBACK_RESPONSE = {
   },
 };
 
-/**
- * Guard against truncated Gemini output.
- * We only attempt JSON.parse if it looks complete.
- */
-function looksLikeCompleteJson(text: string): boolean {
+function looksLikeCompleteJson(text: string | undefined | null): boolean {
   if (!text) return false;
   const trimmed = text.trim();
   return trimmed.startsWith("{") && trimmed.endsWith("}");
+}
+
+function extractFirstJsonObject(raw: string): string | null {
+  if (!raw) return null;
+  const first = raw.indexOf("{");
+  const last = raw.lastIndexOf("}");
+  if (first === -1 || last === -1 || last <= first) return null;
+  return raw.slice(first, last + 1).trim();
+}
+
+function hasRequiredShape(obj: any): boolean {
+  if (!obj || typeof obj !== "object") return false;
+
+  const required = [
+    "bug_report",
+    "severity",
+    "affected_service",
+    "remediation_plan",
+    "postmortem",
+  ];
+
+  for (const k of required) if (!(k in obj)) return false;
+
+  if (
+    typeof obj.bug_report?.root_cause !== "string" ||
+    typeof obj.bug_report?.summary !== "string"
+  )
+    return false;
+
+  if (
+    typeof obj.severity?.level !== "string" ||
+    typeof obj.severity?.label !== "string"
+  )
+    return false;
+
+  if (!Array.isArray(obj.remediation_plan)) return false;
+  if (typeof obj.postmortem?.markdown !== "string") return false;
+
+  return true;
 }
 
 export async function POST(req: NextRequest) {
@@ -41,19 +76,16 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt = `
 You are an AI Site Reliability Engineer.
-
-Analyze production incidents using logs and/or screenshots.
+Analyze production incidents using logs ONLY. 
+Ignore any screenshots for now.
 
 CRITICAL OUTPUT RULES:
-- Return ONLY valid JSON
-- ALL strings must be valid JSON strings
-- Escape all newlines as \\n
-- Escape all quotes inside strings
-- Do NOT include raw line breaks inside strings
-- Do NOT include trailing commas
-- Do NOT wrap output in markdown fences
+- Return ONLY valid JSON (one JSON object, no commentary).
+- Do NOT wrap output in markdown fences.
+- Do NOT include stray explanation text outside the JSON object.
+- Markdown is only allowed inside postmortem.markdown.
 
-The JSON must match this schema EXACTLY:
+The API expects EXACTLY this schema (no extra top-level keys):
 
 {
   "bug_report": {
@@ -80,91 +112,74 @@ The JSON must match this schema EXACTLY:
 `;
 
     const formData = await req.formData();
-    const logs = formData.get("logs") as string | null;
-    const image = formData.get("image") as File | null;
+    const logs = (formData.get("logs") as string | null) ?? null;
+    const image = (formData.get("image") as File | null) ?? null;
 
     if (!logs && !image) {
       return NextResponse.json(
-        {
-          error:
-            "Validation failed: At least logs or an image must be provided.",
-        },
+        { error: "At least logs or an image must be provided." },
         { status: 400 },
       );
     }
 
-    const contents: any[] = [];
-
+    // 🔹 Hackathon-safe: image is ignored for Gemini free-tier
+    const parts: any[] = [];
     if (logs) {
-      contents.push({
-        role: "user",
-        parts: [{ text: `INCIDENT LOGS:\n${logs}` }],
-      });
+      parts.push({ text: `INCIDENT LOGS:\n${logs}` });
     }
 
-    if (image) {
-      const imageBytes = await image.arrayBuffer();
-      const base64Data = Buffer.from(imageBytes).toString("base64");
-      contents.push({
-        role: "user",
-        parts: [
-          {
-            inlineData: {
-              data: base64Data,
-              mimeType: image.type || "image/jpeg",
-            },
-          },
-        ],
-      });
-    }
+    const contents = [{ role: "user", parts }];
+    const modelToUse = process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
 
-    // Single generation attempt
-    let result = await genAI.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.3,
-        maxOutputTokens: 4096, // 🔑 increased to prevent truncation
-        responseMimeType: "application/json",
-      },
-    });
-
-    let textOutput = result.text;
-    console.log("Gemini raw output:", textOutput);
-
-    // Retry once if output looks truncated
-    if (!looksLikeCompleteJson(textOutput)) {
-      console.warn("Gemini output appears truncated. Retrying once...");
+    let result: any;
+    try {
       result = await genAI.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: modelToUse,
         contents,
         config: {
           systemInstruction: systemPrompt,
-          temperature: 0.2, // slightly lower on retry
+          temperature: 0.25,
           maxOutputTokens: 4096,
           responseMimeType: "application/json",
         },
       });
-      textOutput = result.text;
-      console.log("Gemini retry output:", textOutput);
+    } catch (err) {
+      console.error("Gemini call failed:", err);
+      return NextResponse.json(FALLBACK_RESPONSE, { status: 200 });
     }
 
-    // Final guard before parsing
-    if (!looksLikeCompleteJson(textOutput)) {
-      console.error("Final Gemini output still incomplete. Falling back.");
+    const rawTextCandidates: string[] = [];
+    if (typeof result?.text === "string") rawTextCandidates.push(result.text);
+    if (Array.isArray(result?.candidates)) {
+      for (const c of result.candidates) {
+        if (typeof c?.text === "string") rawTextCandidates.push(c.text);
+        if (typeof c?.content === "string") rawTextCandidates.push(c.content);
+      }
+    }
+    if (typeof result?.outputText === "string")
+      rawTextCandidates.push(result.outputText);
+
+    const rawText = rawTextCandidates.find(Boolean) ?? JSON.stringify(result);
+    console.log("Gemini raw output:", rawText);
+
+    const extracted = extractFirstJsonObject(rawText);
+
+    if (!extracted || !looksLikeCompleteJson(extracted)) {
+      console.error("Invalid or incomplete JSON from Gemini");
       return NextResponse.json(FALLBACK_RESPONSE, { status: 200 });
     }
 
     try {
-      const json = JSON.parse(textOutput);
-      console.log(
-        "Incident Analyze API Response:",
-        JSON.stringify(json, null, 2),
-      );
-      return NextResponse.json(json, { status: 200 });
+      const parsed = JSON.parse(extracted);
+
+      if (!hasRequiredShape(parsed)) {
+        console.error("Gemini JSON does not match required schema", parsed);
+        return NextResponse.json(FALLBACK_RESPONSE, { status: 200 });
+      }
+
+      return NextResponse.json(parsed, { status: 200 });
     } catch (parseError) {
-      console.error("JSON parse failed:", parseError, textOutput);
+      console.error("JSON.parse failed:", parseError);
       return NextResponse.json(FALLBACK_RESPONSE, { status: 200 });
     }
   } catch (error) {
